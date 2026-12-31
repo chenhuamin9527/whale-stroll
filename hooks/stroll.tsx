@@ -79,10 +79,9 @@ function makeAct(board: Board, kind: ActKind, fromX: number, toX: number, face: 
   return { id, kind, start: now, until: now + dur, fromX, toX, face };
 }
 
-// Walk durations snap to the start of the feet-together frame slot (STAND_PHASE_MS, frame 5 of
-// the 12-frame cycle) plus a whole number of frame cycles. The 60ms tick hands off to the next
-// scene inside that 85ms slot, so the stop picture matches the standing pose; only the motion
-// eases out.
+// Walk durations snap to the passing pose of the rig cycle (STAND_PHASE_MS, both legs vertical)
+// plus a whole number of 1.02s cycles. The 60ms tick hands off to the next scene right after,
+// so the stop looks like the standing pose; only the motion eases out.
 function quantizedWalk(distance: number): number {
   const raw = (Math.abs(distance) / WALK_SPEED) * 1000;
   const n = Math.max(0, Math.round((raw - STAND_PHASE_MS) / WALK_CYCLE_MS));

@@ -1,16 +1,16 @@
 // Scene artwork and motion for the whale-girl stroll plugin.
-// The walking scene plays twelve baseline-aligned frame illustrations (six originals plus six
-// flow-interpolated in-betweens); position and facing come from
-// the activity the interaction layer schedules (random strolls, pauses and meals).
+// The walking scene is a small cut-out rig (base body, two legs, one forearm) animated in CSS:
+// hips swing through a full two-step cycle, the swinging foot lifts, the forearm counter-swings
+// and the body bobs; position and facing come from the activity layer (strolls, pauses, meals).
 
-import { EAT_SPRITE, IDLE_DOZE, IDLE_SIT, IDLE_YAWN, WALK_FRAMES, WALK_SPACE } from './whale-sprites';
+import { EAT_SPRITE, IDLE_DOZE, IDLE_SIT, IDLE_YAWN, RIG, WALK_SPACE } from './whale-sprites';
 
 export const STRIP_H = 96;
 export const GROUND = 8;
 export const FEAST_MS = 4200;
 export const PAT_FX_MS = 2800;
 export const TICK_MS = 60;
-export const WALK_SPEED = 34; // px per second, matched to the frame cycle stride length
+export const WALK_SPEED = 30; // px per second, matched to the rig stride (2 x 37.8 x sin 30deg per cycle)
 export const LEFT_EDGE = 14;
 
 export type Facing = 1 | -1;
@@ -28,12 +28,14 @@ export const PAT_LINES = [
 ];
 export const FEAST_LINE = '白饭！开饭啦！';
 
-const STEP_MS = 85; // one walk frame (twelve frames per 1.02s cycle)
-const FRAMES = WALK_FRAMES.length;
-const CYCLE_MS = STEP_MS * FRAMES;
-// 1-based index of the feet-together pose (original frame 3) inside the 12-frame cycle.
-export const STAND_FRAME = 5;
-export const STAND_PHASE_MS = (STAND_FRAME - 1) * STEP_MS;
+const CYCLE_MS = 1020; // one full two-step gait cycle
+const LEG_SWING_DEG = 30; // hip swing each side of vertical
+const LEG_LIFT = 6.5; // 220-space units, peak foot lift during the swing phase
+const LEG_SCALE_Y = 0.9; // shorten the upright leg so the sole rests on the walking baseline
+const BODY_BOB = 5; // 220-space units, the body dips this much at each foot contact
+const ARM_SWING_DEG = 18; // forearm swing, opposite to the near leg
+// Phase inside the cycle (25%) where both legs are vertical (passing pose); walks stop there.
+export const STAND_PHASE_MS = 255;
 export const WALK_CYCLE_MS = CYCLE_MS;
 const RIGHT_PAD = 16;
 
@@ -88,11 +90,6 @@ const FONT = "'PingFang SC','Microsoft YaHei','Noto Sans SC','Hiragino Sans GB',
 const FIX = (n: number) => (Math.round(n * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
 const NUM = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
-function frameImage(f: FrameBox, i: number): string {
-  return '<image class="wf wf' + i + '" href="' + f.uri + '" x="' + FIX(f.x * WALK_SCALE) + '" y="' + FIX(f.y * WALK_SCALE) +
-    '" width="' + FIX(f.w * WALK_SCALE) + '" height="' + FIX(f.h * WALK_SCALE) + '" preserveAspectRatio="none"/>';
-}
-
 export function walkSvg(width: number, o: WalkOptions): string {
   const W = Math.max(160, width);
   const from = clamp(o.from, LEFT_EDGE, rightEdge(W));
@@ -108,7 +105,6 @@ export function walkSvg(width: number, o: WalkOptions): string {
   const pOut = (1 - tOut / duration) * 100;
   const xIn = from + span * (tIn / duration) * 0.45;
   const xOut = to - span * (tOut / duration) * 0.45;
-  const delays = WALK_FRAMES.map((_, i) => '    .wf' + (i + 1) + '{animation-delay:calc(var(--seek) + ' + (i * STEP_MS) + 'ms)}').join('\n');
   const passX = still
     ? '.pass-x{transform:translateX(' + FIX(from) + 'px)}'
     : '.pass-x{animation:passX var(--dur) linear both;animation-delay:var(--seek)}\n    @keyframes passX{\n' +
@@ -116,37 +112,77 @@ export function walkSvg(width: number, o: WalkOptions): string {
       '      ' + pIn.toFixed(2) + '%{transform:translateX(' + FIX(xIn) + 'px);animation-timing-function:linear}\n' +
       '      ' + pOut.toFixed(2) + '%{transform:translateX(' + FIX(xOut) + 'px);animation-timing-function:cubic-bezier(.25,.55,.35,1)}\n' +
       '      100%{transform:translateX(' + FIX(to) + 'px)}\n    }';
+  const half = CYCLE_MS / 2;
+  const legCss = LEG_SCALE_Y;
+  const legImg = (f: FrameBox, hipY: number, side: string): string => {
+    const y = hipY + (f.y - hipY) * legCss;
+    const h = f.h * legCss;
+    return '<g class="leg-lift ' + side + '"><g class="leg-rot ' + side + '">' +
+      '<image href="' + f.uri + '" x="' + FIX(f.x) + '" y="' + FIX(y) + '" width="' + FIX(f.w) + '" height="' + FIX(h) + '" preserveAspectRatio="none"/>' +
+      '</g></g>';
+  };
   const css = `
-    svg{--seek:${(-age).toFixed(1)}ms;--dur:${duration.toFixed(1)}ms}
+    svg{--seek:${(-age).toFixed(1)}ms;--cyc:${CYCLE_MS}ms;--dur:${duration.toFixed(1)}ms}
     .shadow{fill:#16335d;opacity:.16}
     .sprite{transform-box:fill-box;transform-origin:50% 100%}
     .still .sprite{animation:idle 2.6s ease-in-out infinite alternate}
-    .wf{opacity:0;animation:chow ${(CYCLE_MS / 1000).toFixed(3)}s step-end infinite}
-${delays}
-    .still .wf{animation:none;opacity:0}
-    .still .wf${STAND_FRAME}{opacity:1}
-    ${passX}
-    @keyframes chow{0%{opacity:1}${(100 / FRAMES).toFixed(4)}%{opacity:0}}
-    @keyframes idle{from{transform:translateY(0) rotate(-.5deg)}to{transform:translateY(-1.3px) rotate(.5deg)}}
-    @media(prefers-reduced-motion:reduce){
-      .pass-x,.wf,.sprite{animation:none!important}
-      .pass-x{transform:translateX(${FIX(from)}px)}
-      .wf{opacity:0}
-      .wf${STAND_FRAME}{opacity:1}
+    .leg-rot{animation:swing var(--cyc) infinite;animation-delay:var(--seek)}
+    .leg-rot.near{transform-origin:${FIX(RIG.hipNear.x)}px ${FIX(RIG.hipNear.y)}px}
+    .leg-rot.far{transform-origin:${FIX(RIG.hipFar.x)}px ${FIX(RIG.hipFar.y)}px;animation-delay:calc(var(--seek) - ${half}ms)}
+    .leg-lift{animation:lift var(--cyc) infinite;animation-delay:var(--seek)}
+    .leg-lift.far{animation-delay:calc(var(--seek) - ${half}ms)}
+    .arm-rot{transform-origin:${FIX(RIG.elbow.x)}px ${FIX(RIG.elbow.y)}px;animation:armswing var(--cyc) infinite;animation-delay:var(--seek)}
+    .rig-bob{animation:rigbob var(--cyc) ease-in-out infinite;animation-delay:var(--seek)}
+    @keyframes swing{
+      0%{transform:rotate(${-LEG_SWING_DEG}deg);animation-timing-function:linear}
+      50%{transform:rotate(${LEG_SWING_DEG}deg);animation-timing-function:cubic-bezier(.37,0,.63,1)}
+      100%{transform:rotate(${-LEG_SWING_DEG}deg)}
     }
-  ` ;
-  const frames = WALK_FRAMES.map((f, i) => frameImage(f, i + 1)).join('\n            ');
-  const sprite = o.face === -1
-    ? '<g transform="translate(' + FIX(2 * WALK_CENTER) + ' 0) scale(-1 1)">\n            ' + frames + '\n            </g>'
-    : frames;
+    @keyframes lift{
+      0%,50%{transform:translateY(0);animation-timing-function:cubic-bezier(.3,0,.5,1)}
+      75%{transform:translateY(${-LEG_LIFT}px);animation-timing-function:cubic-bezier(.45,0,.8,.6)}
+      100%{transform:translateY(0)}
+    }
+    @keyframes armswing{
+      0%{transform:rotate(${ARM_SWING_DEG}deg);animation-timing-function:cubic-bezier(.37,0,.63,1)}
+      50%{transform:rotate(${-ARM_SWING_DEG}deg);animation-timing-function:cubic-bezier(.37,0,.63,1)}
+      100%{transform:rotate(${ARM_SWING_DEG}deg)}
+    }
+    @keyframes rigbob{
+      0%{transform:translateY(${BODY_BOB}px)}
+      25%{transform:translateY(0)}
+      50%{transform:translateY(${BODY_BOB}px)}
+      75%{transform:translateY(0)}
+      100%{transform:translateY(${BODY_BOB}px)}
+    }
+    @keyframes idle{from{transform:translateY(0) rotate(-.5deg)}to{transform:translateY(-1.3px) rotate(.5deg)}}
+    .still .leg-rot,.still .leg-lift,.still .arm-rot,.still .rig-bob{animation:none;transform:none}
+    ${passX}
+    @media(prefers-reduced-motion:reduce){
+      .pass-x,.leg-rot,.leg-lift,.arm-rot,.rig-bob,.sprite{animation:none!important}
+      .pass-x{transform:translateX(${FIX(from)}px)}
+      .leg-rot,.leg-lift,.arm-rot,.rig-bob{transform:none}
+    }
+  `;
+  const rig =
+    legImg(RIG.legFar, RIG.hipFar.y, 'far') +
+    legImg(RIG.leg, RIG.hipNear.y, 'near') +
+    '<image href="' + RIG.base.uri + '" x="' + FIX(RIG.base.x) + '" y="' + FIX(RIG.base.y) + '" width="' + FIX(RIG.base.w) + '" height="' + FIX(RIG.base.h) + '" preserveAspectRatio="none"/>' +
+    '<g class="arm-rot"><image href="' + RIG.arm.uri + '" x="' + FIX(RIG.arm.x) + '" y="' + FIX(RIG.arm.y) + '" width="' + FIX(RIG.arm.w) + '" height="' + FIX(RIG.arm.h) + '" preserveAspectRatio="none"/></g>';
+  const rigWithFace = o.face === -1
+    ? '<g transform="translate(' + FIX(2 * WALK_SPACE.centerX) + ' 0) scale(-1 1)">' + rig + '</g>'
+    : rig;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${STRIP_H}"${still ? ' class="still"' : ''}>
     <style>${css}</style>
     <g transform="translate(0 ${FIX(WALK_Y)})">
       <g class="pass-x">
         <ellipse class="shadow" cx="${FIX(WALK_CENTER)}" cy="${FIX(WALK_H + 1.3)}" rx="${FIX(WALK_W * 0.25)}" ry="3.1"/>
         <g class="sprite">
-          <rect x="-3" y="-2" width="${FIX(WALK_W + 6)}" height="${FIX(WALK_H + 3)}" fill="none"/>
-          ${sprite}
+          <g transform="scale(${WALK_SCALE})">
+            <g class="rig-bob">
+              ${rigWithFace}
+            </g>
+          </g>
         </g>
       </g>
     </g>

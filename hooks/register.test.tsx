@@ -16,7 +16,7 @@ test('registers /whale and draws the walking scene and the hit target', async ()
   await site.advance(40);
   expect(svgSource(site, 'scene')).toContain('passX');
   expect(svgSource(site, 'scene')).toContain('data:image/webp;base64,');
-  expect(svgSource(site, 'scene')).toContain('chow');
+  expect(svgSource(site, 'scene')).toContain('@keyframes swing');
   expect(find(site, { key: 'whale' })).toBeDefined();
 });
 
