@@ -1,5 +1,6 @@
 // Scene artwork and motion for the whale-girl stroll plugin.
-// The walking scene plays six baseline-aligned frame illustrations; position and facing come from
+// The walking scene plays twelve baseline-aligned frame illustrations (six originals plus six
+// flow-interpolated in-betweens); position and facing come from
 // the activity the interaction layer schedules (random strolls, pauses and meals).
 
 import { EAT_SPRITE, IDLE_DOZE, IDLE_SIT, IDLE_YAWN, WALK_FRAMES, WALK_SPACE } from './whale-sprites';
@@ -8,7 +9,7 @@ export const STRIP_H = 96;
 export const GROUND = 8;
 export const FEAST_MS = 4200;
 export const PAT_FX_MS = 2800;
-export const TICK_MS = 110;
+export const TICK_MS = 60;
 export const WALK_SPEED = 34; // px per second, matched to the frame cycle stride length
 export const LEFT_EDGE = 14;
 
@@ -27,9 +28,13 @@ export const PAT_LINES = [
 ];
 export const FEAST_LINE = '白饭！开饭啦！';
 
-const STEP_MS = 170; // one walk frame
+const STEP_MS = 85; // one walk frame (twelve frames per 1.02s cycle)
 const FRAMES = WALK_FRAMES.length;
 const CYCLE_MS = STEP_MS * FRAMES;
+// 1-based index of the feet-together pose (original frame 3) inside the 12-frame cycle.
+export const STAND_FRAME = 5;
+export const STAND_PHASE_MS = (STAND_FRAME - 1) * STEP_MS;
+export const WALK_CYCLE_MS = CYCLE_MS;
 const RIGHT_PAD = 16;
 
 const WALK_H = 88;
@@ -119,7 +124,7 @@ export function walkSvg(width: number, o: WalkOptions): string {
     .wf{opacity:0;animation:chow ${(CYCLE_MS / 1000).toFixed(3)}s step-end infinite}
 ${delays}
     .still .wf{animation:none;opacity:0}
-    .still .wf3{opacity:1}
+    .still .wf${STAND_FRAME}{opacity:1}
     ${passX}
     @keyframes chow{0%{opacity:1}${(100 / FRAMES).toFixed(4)}%{opacity:0}}
     @keyframes idle{from{transform:translateY(0) rotate(-.5deg)}to{transform:translateY(-1.3px) rotate(.5deg)}}
@@ -127,7 +132,7 @@ ${delays}
       .pass-x,.wf,.sprite{animation:none!important}
       .pass-x{transform:translateX(${FIX(from)}px)}
       .wf{opacity:0}
-      .wf3{opacity:1}
+      .wf${STAND_FRAME}{opacity:1}
     }
   ` ;
   const frames = WALK_FRAMES.map((f, i) => frameImage(f, i + 1)).join('\n            ');

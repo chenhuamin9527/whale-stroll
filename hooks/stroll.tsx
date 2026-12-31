@@ -2,7 +2,8 @@ import type { IslandSurface, Json } from '@minimax/mcode-plugin-extension';
 import { Box, Svg } from '@minimax/mcode-plugin-extension/ui';
 import {
   EAT_CENTER, FEAST_LINE, FEAST_MS, HIT, LEFT_EDGE, PAT_FX_MS, PAT_LINES, STRIP_H, TICK_MS,
-  WALK_CENTER, WALK_SPEED, effectSvg, feastSvg, idleSvg, restX, rightEdge, sceneWidth, walkSvg,
+  STAND_PHASE_MS, WALK_CENTER, WALK_CYCLE_MS, WALK_SPEED, effectSvg, feastSvg, idleSvg, restX, rightEdge,
+  sceneWidth, walkSvg,
 } from './whale-art';
 import type { EffectKind, Facing } from './whale-art';
 
@@ -78,14 +79,14 @@ function makeAct(board: Board, kind: ActKind, fromX: number, toX: number, face: 
   return { id, kind, start: now, until: now + dur, fromX, toX, face };
 }
 
-// Walk durations snap to an odd multiple of half a frame cycle (510ms) so a stroll always ends
-// on frame 3 — the feet-together pose the standing scene freezes on. The stop is then the same
-// picture as the last walking frame, with only the motion easing out.
-const HALF_CYCLE_MS = 510;
+// Walk durations snap to the start of the feet-together frame slot (STAND_PHASE_MS, frame 5 of
+// the 12-frame cycle) plus a whole number of frame cycles. The 60ms tick hands off to the next
+// scene inside that 85ms slot, so the stop picture matches the standing pose; only the motion
+// eases out.
 function quantizedWalk(distance: number): number {
   const raw = (Math.abs(distance) / WALK_SPEED) * 1000;
-  const n = Math.max(0, Math.round((raw - HALF_CYCLE_MS) / (HALF_CYCLE_MS * 2)));
-  return HALF_CYCLE_MS + n * HALF_CYCLE_MS * 2;
+  const n = Math.max(0, Math.round((raw - STAND_PHASE_MS) / WALK_CYCLE_MS));
+  return STAND_PHASE_MS + n * WALK_CYCLE_MS;
 }
 
 function standAt(board: Board, now: number, x: number, face: Facing, lo: number, hi: number): Act {

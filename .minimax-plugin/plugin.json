@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "whale-stroll",
   "displayName": "鲸鱼娘散步",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "让鲸鱼娘在输入框上方随机散步、坐下歇脚、伸懒腰、抱尾打盹，偶尔自己吃白饭；单击摸摸头，双击或输入 /whale rice 喂白饭，输入 /whale 开关。",
   "author": "Mark",
   "icon": "icon.png",
